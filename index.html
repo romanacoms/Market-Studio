@@ -3073,6 +3073,7 @@ const RU_DICT = {"Main menu": "Главное меню", "Market Studio": "Marke
 .shots-grid:empty{display:none}
 .shot{position:relative;border:1px solid var(--line2,#d9dce3);border-radius:8px;overflow:hidden;background:#f4f5f7;aspect-ratio:4/3;padding:0;cursor:zoom-in}
 .shot img{width:100%;height:100%;object-fit:cover;display:block}
+.shot .tg{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 4px;text-align:left}
 .shot .x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:22px;padding:0;cursor:pointer}
 .shots-drop{display:block;border:1.5px dashed var(--line2,#b8bdc9);border-radius:8px;padding:12px;text-align:center;font-size:13px;color:var(--ink2,#4b5563);cursor:pointer;outline:none}
 .shots-drop:focus,.shots-drop.over,.shots.act .shots-drop{border-color:var(--acc,#2a3cf6);background:rgba(42,60,246,.05)}
@@ -3095,8 +3096,8 @@ const RU_DICT = {"Main menu": "Главное меню", "Market Studio": "Marke
 (function () {
   'use strict';
   var TX = {
-    en: { h: 'Screenshots', n: function (k) { return k ? k + ' saved' : 'none yet'; }, drop: 'Paste (Ctrl+V), drop an image or <u>choose a file</u>', paste: 'Ctrl+V pastes here', save: 'Save image', close: 'Close', del: 'Remove screenshot', local: 'Stored in this browser only.', fab: 'Screenshots', panel: 'Screenshots by competitor', none: 'Open a study first.' },
-    ru: { h: 'Скриншоты', n: function (k) { return k ? 'сохранено: ' + k : 'пока нет'; }, drop: 'Вставьте (Ctrl+V), перетащите картинку или <u>выберите файл</u>', paste: 'Ctrl+V вставит сюда', save: 'Сохранить картинку', close: 'Закрыть', del: 'Удалить скриншот', local: 'Хранится только в этом браузере.', fab: 'Скриншоты', panel: 'Скриншоты по конкурентам', none: 'Сначала откройте исследование.' }
+    en: { h: 'Screenshots', n: function (k) { return k ? k + ' saved' : 'none yet'; }, drop: 'Paste (Ctrl+V), drop an image or <u>choose a file</u>', paste: 'Ctrl+V pastes here', save: 'Save image', close: 'Close', del: 'Remove screenshot', local: 'Stored in this browser only.', auto: 'auto', fab: 'Screenshots', panel: 'Screenshots by competitor', none: 'Open a study first.' },
+    ru: { h: 'Скриншоты', n: function (k) { return k ? 'сохранено: ' + k : 'пока нет'; }, drop: 'Вставьте (Ctrl+V), перетащите картинку или <u>выберите файл</u>', paste: 'Ctrl+V вставит сюда', save: 'Сохранить картинку', close: 'Закрыть', del: 'Удалить скриншот', local: 'Хранится только в этом браузере.', auto: 'авто', fab: 'Скриншоты', panel: 'Скриншоты по конкурентам', none: 'Сначала откройте исследование.' }
   };
   function T() { var l = 'en'; try { l = (window.__msLang && window.__msLang.get()) || localStorage.getItem('marketStudio.lang') || 'en'; } catch (e) {} return TX[l === 'ru' ? 'ru' : 'en']; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -3143,15 +3144,20 @@ const RU_DICT = {"Main menu": "Главное меню", "Market Studio": "Marke
     });
   }
   var last = null;
+  var manP = null;
+  function manifest() { if (!manP) manP = fetch('shots/manifest.json').then(function (r) { return r.ok ? r.json() : []; }).then(function (a) { return Array.isArray(a) ? a : []; }).catch(function () { return []; }); return manP; }
+  function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
   function brandOf(art) { var b = art.querySelector('.bn b'); return b ? b.textContent.trim() : ''; }
 
   function paint(block) {
     var art = block.closest('article'), brand = block.dataset.brand, sid = studyId(), t = T();
-    return all().then(function (rows) {
-      var mine = rows.filter(function (r) { return r.studyId === sid && r.brand === brand; }).sort(function (a, b) { return a.ts - b.ts; });
+    return Promise.all([all(), manifest()]).then(function (res) {
+      var rows = res[0];
+      var autoRows = res[1].filter(function (x) { return x && norm(x.brand) === norm(brand); }).map(function (x) { return { id: 'auto:' + x.file, auto: true, brand: brand, data: x.file, ts: Date.parse(x.captured) || 0 }; });
+      var mine = autoRows.concat(rows.filter(function (r) { return r.studyId === sid && r.brand === brand; }).sort(function (a, b) { return a.ts - b.ts; }));
       block.querySelector('.shots-n').textContent = t.n(mine.length);
       block.querySelector('.shots-grid').innerHTML = mine.map(function (r) {
-        return '<div class="shot" data-id="' + esc(r.id) + '" role="button" tabindex="0"><img alt="' + esc(brand) + '" src="' + r.data + '"><button type="button" class="x" data-del="' + esc(r.id) + '" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '">×</button></div>';
+        return '<div class="shot" data-id="' + esc(r.id) + '" role="button" tabindex="0"><img alt="' + esc(brand) + '" src="' + esc(r.data) + '">' + (r.auto ? '<span class="tg">' + esc(t.auto) + ' ' + esc(new Date(r.ts).toISOString().slice(0, 10)) + '</span>' : '<button type="button" class="x" data-del="' + esc(r.id) + '" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '">×</button>') + '</div>';
       }).join('');
       block._rows = mine;
     });

@@ -1,0 +1,100 @@
+[
+ {
+  "brand": "Tipico",
+  "domain": "tipico.de",
+  "file": "shots/tipico-de.jpg",
+  "captured": "2026-12-09T14:26:16Z",
+  "page": "home"
+ },
+ {
+  "brand": "Betano",
+  "domain": "betano.de",
+  "file": "shots/betano-de.jpg",
+  "captured": "2026-12-09T14:26:36Z",
+  "page": "home"
+ },
+ {
+  "brand": "bwin",
+  "domain": "bwin.de",
+  "file": "shots/bwin-de.jpg",
+  "captured": "2026-12-09T14:27:00Z",
+  "page": "home"
+ },
+ {
+  "brand": "Jokerstar",
+  "domain": "jokerstar.de",
+  "file": "shots/jokerstar-de.jpg",
+  "captured": "2026-12-09T14:27:18Z",
+  "page": "home"
+ },
+ {
+  "brand": "Loewen Play",
+  "domain": "loewen-play.de",
+  "file": "shots/loewen-play-de.jpg",
+  "captured": "2026-12-09T14:27:36Z",
+  "page": "home"
+ },
+ {
+  "brand": "StarGames",
+  "domain": "stargames.de",
+  "file": "shots/stargames-de.jpg",
+  "captured": "2026-12-09T14:27:51Z",
+  "page": "home"
+ },
+ {
+  "brand": "Wunderino",
+  "domain": "wunderino.de",
+  "file": "shots/wunderino-de.jpg",
+  "captured": "2026-12-09T14:28:09Z",
+  "page": "home"
+ },
+ {
+  "brand": "BingBong",
+  "domain": "bingbong.de",
+  "file": "shots/bingbong-de.jpg",
+  "captured": "2026-12-09T14:28:24Z",
+  "page": "home"
+ },
+ {
+  "brand": "DrueckGlueck",
+  "domain": "drueckglueck.de",
+  "file": "shots/drueckglueck-de.jpg",
+  "captured": "2026-12-09T14:28:39Z",
+  "page": "home"
+ },
+ {
+  "brand": "Merkur Slots",
+  "domain": "merkurslots.de",
+  "file": "shots/merkurslots-de.jpg",
+  "captured": "2026-12-09T14:29:02Z",
+  "page": "home"
+ },
+ {
+  "brand": "Novoline",
+  "domain": "novoline.de",
+  "file": "shots/novoline-de.jpg",
+  "captured": "2026-12-09T14:31:15Z",
+  "page": "home"
+ },
+ {
+  "brand": "JackpotPiraten",
+  "domain": "jackpotpiraten.de",
+  "file": "shots/jackpotpiraten-de.jpg",
+  "captured": "2026-12-09T14:31:29Z",
+  "page": "home"
+ },
+ {
+  "brand": "SlotMagie",
+  "domain": "slotmagie.de",
+  "file": "shots/slotmagie-de.jpg",
+  "captured": "2026-12-09T14:31:45Z",
+  "page": "home"
+ },
+ {
+  "brand": "Interwetten",
+  "domain": "interwetten.de",
+  "file": "shots/interwetten-de.jpg",
+  "captured": "2026-12-09T14:32:04Z",
+  "page": "home"
+ }
+]
