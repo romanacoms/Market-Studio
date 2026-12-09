@@ -3065,5 +3065,183 @@ const RU_DICT = {"Main menu": "Главное меню", "Market Studio": "Marke
 })();
 
 </script>
+<style>
+.shots{margin-top:14px;padding-top:12px;border-top:1px solid var(--line2,#d9dce3)}
+.shots-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:13px}
+.shots-n{color:var(--ink3,#6b7280);font-size:12px}
+.shots-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-bottom:8px}
+.shots-grid:empty{display:none}
+.shot{position:relative;border:1px solid var(--line2,#d9dce3);border-radius:8px;overflow:hidden;background:#f4f5f7;aspect-ratio:4/3;padding:0;cursor:zoom-in}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.shot .x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:22px;padding:0;cursor:pointer}
+.shots-drop{display:block;border:1.5px dashed var(--line2,#b8bdc9);border-radius:8px;padding:12px;text-align:center;font-size:13px;color:var(--ink2,#4b5563);cursor:pointer;outline:none}
+.shots-drop:focus,.shots-drop.over,.shots.act .shots-drop{border-color:var(--acc,#2a3cf6);background:rgba(42,60,246,.05)}
+.shots-drop u{color:var(--acc,#2a3cf6)}
+.shots-lb{position:fixed;inset:0;z-index:99999;background:rgba(10,12,18,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px}
+.shots-lb img{max-width:96vw;max-height:84vh;border-radius:6px;background:#fff}
+.shots-lb .bar{display:flex;gap:10px;align-items:center;color:#fff;font-size:13px}
+.shots-lb a,.shots-lb button{color:#fff;background:rgba(255,255,255,.16);border:0;border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;text-decoration:none}
+#shotsFab{position:fixed;right:18px;bottom:18px;z-index:9000;border:0;border-radius:999px;background:var(--acc,#2a3cf6);color:#fff;font:600 14px/1 inherit;font-family:inherit;padding:13px 18px;box-shadow:0 6px 22px rgba(0,0,0,.25);cursor:pointer}
+.shots-pn{position:fixed;inset:0;z-index:99990;background:rgba(10,12,18,.45);display:flex;justify-content:flex-end}
+.shots-pn>div{width:min(460px,100%);height:100%;overflow:auto;background:#fff;color:#111;padding:20px 20px 40px;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
+.shots-pn header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:18px}
+.shots-pn header button{border:0;background:#eef0f4;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:13px}
+.shots-pn .sec{padding:14px 0;border-bottom:1px solid #e5e7ec}
+.shots-pn .sec>b{font-size:15px}
+.shots-pn .shots{margin-top:8px;padding-top:0;border-top:0}
+.shots-pn .small{color:#6b7280;font-size:12px;margin:4px 0 0}
+</style>
+<script>
+(function () {
+  'use strict';
+  var TX = {
+    en: { h: 'Screenshots', n: function (k) { return k ? k + ' saved' : 'none yet'; }, drop: 'Paste (Ctrl+V), drop an image or <u>choose a file</u>', paste: 'Ctrl+V pastes here', save: 'Save image', close: 'Close', del: 'Remove screenshot', local: 'Stored in this browser only.', fab: 'Screenshots', panel: 'Screenshots by competitor', none: 'Open a study first.' },
+    ru: { h: 'Скриншоты', n: function (k) { return k ? 'сохранено: ' + k : 'пока нет'; }, drop: 'Вставьте (Ctrl+V), перетащите картинку или <u>выберите файл</u>', paste: 'Ctrl+V вставит сюда', save: 'Сохранить картинку', close: 'Закрыть', del: 'Удалить скриншот', local: 'Хранится только в этом браузере.', fab: 'Скриншоты', panel: 'Скриншоты по конкурентам', none: 'Сначала откройте исследование.' }
+  };
+  function T() { var l = 'en'; try { l = (window.__msLang && window.__msLang.get()) || localStorage.getItem('marketStudio.lang') || 'en'; } catch (e) {} return TX[l === 'ru' ? 'ru' : 'en']; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  /* ---- storage: IndexedDB, with an in-memory fallback ---- */
+  var mem = [], dbp = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise(function (res) {
+      try {
+        var r = indexedDB.open('marketStudio.shots', 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('shots', { keyPath: 'id' }); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { res(null); };
+      } catch (e) { res(null); }
+    });
+    return dbp;
+  }
+  function tx(mode, fn) {
+    return db().then(function (d) {
+      if (!d) return null;
+      return new Promise(function (res) {
+        try { var t = d.transaction('shots', mode), s = t.objectStore('shots'), out = fn(s); t.oncomplete = function () { res(out && out.result !== undefined ? out.result : true); }; t.onerror = t.onabort = function () { res(null); }; } catch (e) { res(null); }
+      });
+    });
+  }
+  function all() { return tx('readonly', function (s) { return s.getAll(); }).then(function (r) { return Array.isArray(r) ? r : mem.slice(); }); }
+  function put(rec) { return tx('readwrite', function (s) { return s.put(rec); }).then(function (ok) { if (!ok) mem.push(rec); }); }
+  function del(id) { mem = mem.filter(function (x) { return x.id !== id; }); return tx('readwrite', function (s) { return s.delete(id); }); }
+
+  /* ---- helpers ---- */
+  function studyId() { try { return window.__ms.state.active || 'x'; } catch (e) { return 'x'; } }
+  function shrink(file) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var M = 1600, w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, M / Math.max(w, h));
+        var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.86));
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+      im.src = url;
+    });
+  }
+  var last = null;
+  function brandOf(art) { var b = art.querySelector('.bn b'); return b ? b.textContent.trim() : ''; }
+
+  function paint(block) {
+    var art = block.closest('article'), brand = block.dataset.brand, sid = studyId(), t = T();
+    return all().then(function (rows) {
+      var mine = rows.filter(function (r) { return r.studyId === sid && r.brand === brand; }).sort(function (a, b) { return a.ts - b.ts; });
+      block.querySelector('.shots-n').textContent = t.n(mine.length);
+      block.querySelector('.shots-grid').innerHTML = mine.map(function (r) {
+        return '<div class="shot" data-id="' + esc(r.id) + '" role="button" tabindex="0"><img alt="' + esc(brand) + '" src="' + r.data + '"><button type="button" class="x" data-del="' + esc(r.id) + '" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '">×</button></div>';
+      }).join('');
+      block._rows = mine;
+    });
+  }
+  function addFiles(block, files) {
+    var list = Array.prototype.filter.call(files, function (f) { return f && /^image\//.test(f.type); });
+    var p = Promise.resolve();
+    list.forEach(function (f) {
+      p = p.then(function () { return shrink(f); }).then(function (data) {
+        return put({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), studyId: studyId(), brand: block.dataset.brand, name: f.name || 'screenshot', ts: Date.now(), data: data });
+      }).catch(function () {});
+    });
+    return p.then(function () { return paint(block); });
+  }
+
+  function build(art) { var brand = brandOf(art); if (!brand) return; mk(brand, art); art.dataset.shots = '1'; }
+  function mk(brand, host) {
+    var t = T(), b = document.createElement('div');
+    b.className = 'shots'; b.setAttribute('data-noi18n', ''); b.dataset.brand = brand;
+    b.innerHTML = '<div class="shots-h"><b>' + esc(t.h) + '</b><span class="shots-n"></span></div><div class="shots-grid"></div><label class="shots-drop" tabindex="0">' + t.drop + '<input type="file" accept="image/*" multiple hidden></label>';
+    host.appendChild(b);
+    var drop = b.querySelector('.shots-drop'), inp = b.querySelector('input');
+    function act() { Array.prototype.forEach.call(document.querySelectorAll('.shots.act'), function (x) { x.classList.remove('act'); }); b.classList.add('act'); last = b; }
+    b.addEventListener('pointerenter', act); b.addEventListener('focusin', act);
+    inp.addEventListener('change', function () { addFiles(b, inp.files).then(function () { inp.value = ''; }); });
+    drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+    drop.addEventListener('drop', function (e) { e.preventDefault(); e.stopPropagation(); drop.classList.remove('over'); addFiles(b, e.dataTransfer.files); });
+    drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
+    b.addEventListener('click', function (e) {
+      var x = e.target.closest('[data-del]');
+      if (x) { e.stopPropagation(); del(x.dataset.del).then(function () { paint(b); }); return; }
+      var s = e.target.closest('.shot'); if (s) open(b, s.dataset.id);
+    });
+    paint(b);
+  }
+
+  function open(block, id) {
+    var r = (block._rows || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    var t = T(), o = document.createElement('div'); o.className = 'shots-lb'; o.setAttribute('data-noi18n', ''); o.setAttribute('role', 'dialog');
+    var ext = 'jpg', fname = (block.dataset.brand + '-' + new Date(r.ts).toISOString().slice(0, 10) + '.' + ext).replace(/[^\w.-]+/g, '_');
+    o.innerHTML = '<img alt="" src="' + r.data + '"><div class="bar"><span>' + esc(block.dataset.brand) + '</span><a href="' + r.data + '" download="' + esc(fname) + '">' + esc(t.save) + '</a><button type="button">' + esc(t.close) + '</button></div>';
+    function close() { o.remove(); document.removeEventListener('keydown', onk); }
+    function onk(e) { if (e.key === 'Escape') close(); }
+    o.addEventListener('click', function (e) { if (e.target === o || e.target.tagName === 'BUTTON') close(); });
+    document.addEventListener('keydown', onk); document.body.appendChild(o);
+  }
+
+
+  /* ---- floating button: works in both the New and the Old screen ---- */
+  function comps() {
+    try { var S = window.__ms.state, o = S.studies.filter(function (s) { return s.study.id === S.active; })[0] || S.studies[0]; return (o && o.competitors) || []; } catch (e) { return []; }
+  }
+  function panel() {
+    var t = T(), cs = comps(), o = document.createElement('div'); o.className = 'shots-pn'; o.setAttribute('data-noi18n', ''); o.setAttribute('role', 'dialog');
+    var inner = document.createElement('div');
+    inner.innerHTML = '<header><b>' + esc(t.panel) + '</b><button type="button">' + esc(t.close) + '</button></header><p class="small">' + esc(t.local) + '</p>';
+    if (!cs.length) inner.insertAdjacentHTML('beforeend', '<p>' + esc(t.none) + '</p>');
+    cs.forEach(function (c) {
+      var sec = document.createElement('div'); sec.className = 'sec';
+      sec.innerHTML = '<b>' + esc(c.brand) + '</b>' + (c.domain ? ' <span class="small">' + esc(c.domain) + '</span>' : '');
+      inner.appendChild(sec); mk(c.brand, sec);
+    });
+    o.appendChild(inner);
+    function close() { o.remove(); document.removeEventListener('keydown', onk); }
+    function onk(e) { if (e.key === 'Escape' && !document.querySelector('.shots-lb')) close(); }
+    o.addEventListener('click', function (e) { if (e.target === o || e.target.closest('header button')) close(); });
+    document.addEventListener('keydown', onk); document.body.appendChild(o);
+    var f = inner.querySelector('.shots'); if (f) { f.classList.add('act'); last = f; }
+  }
+  var fab = document.createElement('button'); fab.id = 'shotsFab'; fab.type = 'button'; fab.setAttribute('data-noi18n', '');
+  function fabText() { fab.textContent = '\uD83D\uDCF7 ' + T().fab; }
+  fabText(); fab.addEventListener('click', panel); document.body.appendChild(fab);
+  window.addEventListener('hashchange', fabText); document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-lang],[data-langsw]')) setTimeout(fabText, 50); });
+
+  /* Ctrl+V anywhere: goes to the brand block you last pointed at or focused */
+  document.addEventListener('paste', function (e) {
+    var tgt = e.target; if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable) && !(tgt.type === 'file')) return;
+    if (!last || !document.body.contains(last)) return;
+    var items = (e.clipboardData && e.clipboardData.items) || [], files = [];
+    for (var i = 0; i < items.length; i++) if (items[i].kind === 'file' && /^image\//.test(items[i].type)) files.push(items[i].getAsFile());
+    if (files.length) { e.preventDefault(); addFiles(last, files); }
+  });
+
+  var pend = false;
+  function scan() { pend = false; Array.prototype.forEach.call(document.querySelectorAll('article.brandc:not([data-shots])'), build); }
+  new MutationObserver(function () { if (!pend) { pend = true; requestAnimationFrame(scan); } }).observe(document.body, { childList: true, subtree: true });
+  scan();
+})();
+</script>
+
 </body>
 </html>
